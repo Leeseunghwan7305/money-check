@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>Money Check 종목 설정</title>
+  <style>
+    body { font: 14px/1.5 -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; max-width: 480px; margin: 32px auto; padding: 0 16px; color: #222; }
+    h1 { font-size: 18px; }
+    ul { list-style: none; padding: 0; }
+    li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eee; }
+    li .name { flex: 1; }
+    li .sym { color: #888; font-size: 12px; }
+    button { cursor: pointer; }
+    form { display: flex; gap: 6px; margin-top: 16px; }
+    input { padding: 6px; border: 1px solid #ccc; border-radius: 4px; }
+    #symbol { width: 120px; } #name { flex: 1; }
+    .hint { color: #888; font-size: 12px; }
+    #msg { min-height: 1.5em; font-size: 13px; }
+    .err { color: #c33; } .ok { color: #2a7; }
+  </style>
+</head>
+<body>
+  <h1>📈 내 종목 리스트</h1>
+  <ul id="list"></ul>
+  <form id="add">
+    <input id="symbol" placeholder="005930 / NVDA" required>
+    <input id="name" placeholder="표시 이름 (선택)">
+    <button type="submit">추가</button>
+  </form>
+  <p class="hint">국내는 6자리 종목코드(예: 005930), 해외는 티커(예: NVDA, BMNR)를 입력하세요. 툴바 아이콘을 누르면 시세 팝업이 뜨고, 거기서 페이지 위젯을 숨기거나 다시 띄울 수 있어요.</p>
+  <div id="msg"></div>
+  <script src="lib/core.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

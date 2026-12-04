@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { margin: 0; padding: 8px 10px; width: 230px; font: 12px/1.5 -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; background: #18181c; color: #eee; }
+    .row { display: flex; gap: 8px; justify-content: space-between; white-space: nowrap; padding: 2px 0; }
+    .name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+    .price, .chg { font-variant-numeric: tabular-nums; }
+    .chg { min-width: 56px; text-align: right; }
+    .up { color: #ff5a5a; } .down { color: #5a9bff; } .flat { color: #aaa; }
+    .empty, .time { color: #888; }
+    .time { font-size: 11px; margin-top: 4px; }
+    .bar { display: flex; gap: 6px; margin-top: 8px; }
+    button { flex: 1; cursor: pointer; font: inherit; color: #eee; background: #2c2c33; border: 1px solid #3a3a42; border-radius: 4px; padding: 4px; }
+    button:hover { background: #3a3a42; }
+  </style>
+</head>
+<body>
+  <div id="rows"></div>
+  <div class="time" id="time"></div>
+  <div class="bar">
+    <button id="toggle"></button>
+    <button id="settings">⚙ 종목 설정</button>
+  </div>
+  <script src="lib/core.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "money-check",
+  "version": "0.1.0",
+  "private": true,
+  "description": "브라우저 오른쪽 위 주식 미니 위젯 (크롬 확장)",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}
