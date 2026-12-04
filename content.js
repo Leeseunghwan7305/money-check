@@ -5,7 +5,7 @@
   // 확장을 다시 로드하면 예전 위젯이 멈춘 채 남으므로 지우고 새로 만든다
   const stale = document.getElementById('money-check-widget');
   if (stale) stale.remove();
-  const { DEFAULT_LIST, formatPrice, formatChange, direction } = self.MC;
+  const { DEFAULT_LIST, FX_SYMBOL, priceParts, formatChange, direction } = self.MC;
 
   const host = document.createElement('div');
   host.id = 'money-check-widget';
@@ -25,6 +25,7 @@
       .row { display: flex; gap: 8px; justify-content: space-between; white-space: nowrap; }
       .name { flex: 1; overflow: hidden; text-overflow: ellipsis; max-width: 70px; }
       .price { font-variant-numeric: tabular-nums; }
+      .krw { color: #999; font-size: 10px; margin-left: 4px; }
       .chg { font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
       .up { color: #ff5a5a; } .down { color: #5a9bff; } .flat { color: #aaa; }
       .bar { display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px; color: #888; }
@@ -62,6 +63,7 @@
     ]);
     const items = Array.isArray(list) ? list : DEFAULT_LIST;
     const quotes = local.quotes || {};
+    const fx = quotes[FX_SYMBOL] ? quotes[FX_SYMBOL].price : null;
 
     host.style.display = local.hidden ? 'none' : '';
     box.classList.toggle('min', !!local.collapsed);
@@ -76,7 +78,10 @@
       row.append(el('span', 'name', item.name || item.symbol));
       if (q) {
         const d = direction(q.changePct);
-        row.append(el('span', 'price ' + d, formatPrice(q.price, q.currency)));
+        const p = priceParts(q, fx);
+        const price = el('span', 'price ' + d, p.main);
+        if (p.krw) price.append(el('span', 'krw', p.krw));
+        row.append(price);
         row.append(el('span', 'chg ' + d, formatChange(q.changePct)));
       } else {
         row.append(el('span', 'price flat', '…'));

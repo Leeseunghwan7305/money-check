@@ -1,4 +1,4 @@
-const { DEFAULT_LIST, formatPrice, formatChange, direction } = self.MC;
+const { DEFAULT_LIST, FX_SYMBOL, priceParts, formatChange, direction } = self.MC;
 const rows = document.getElementById('rows');
 const timeEl = document.getElementById('time');
 const toggleBtn = document.getElementById('toggle');
@@ -17,6 +17,7 @@ async function render() {
   ]);
   const items = Array.isArray(list) ? list : DEFAULT_LIST;
   const quotes = local.quotes || {};
+  const fx = quotes[FX_SYMBOL] ? quotes[FX_SYMBOL].price : null;
 
   rows.replaceChildren();
   if (!items.length) rows.append(el('div', 'empty', '종목 설정에서 종목을 추가하세요'));
@@ -27,16 +28,19 @@ async function render() {
     row.append(el('span', 'name', item.name || item.symbol));
     if (q) {
       const d = direction(q.changePct);
-      row.append(el('span', 'price ' + d, formatPrice(q.price, q.currency)));
+      const p = priceParts(q, fx);
+      const price = el('span', 'price ' + d, p.main);
+      if (p.krw) price.append(el('span', 'krw', p.krw));
+      row.append(price);
       row.append(el('span', 'chg ' + d, formatChange(q.changePct)));
     } else {
       row.append(el('span', 'price flat', '불러오는 중…'));
     }
     rows.append(row);
   }
-  timeEl.textContent = local.updatedAt
+  timeEl.textContent = (local.updatedAt
     ? '업데이트 ' + new Date(local.updatedAt).toLocaleTimeString('ko-KR')
-    : '';
+    : '') + (fx ? ` · 환율 ${fx.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}원` : '');
   toggleBtn.textContent = local.hidden ? '페이지에 띄우기' : '페이지에서 숨기기';
 }
 

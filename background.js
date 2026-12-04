@@ -1,5 +1,5 @@
 importScripts('lib/core.js');
-const { DEFAULT_LIST, candidates, chartUrl, parseChart } = self.MC;
+const { DEFAULT_LIST, candidates, chartUrl, parseChart, planRefresh, FX_SYMBOL, needsFx } = self.MC;
 
 const ALARM = 'refresh-quotes';
 
@@ -14,19 +14,34 @@ async function fetchQuote(symbol) {
   return parseChart(await res.json());
 }
 
-async function refresh() {
-  const list = await getList();
-  const { quotes: old = {} } = await chrome.storage.local.get('quotes');
+// 여러 탭이 동시에 요청해도 갱신은 한 번만 돈다
+let inflight = null;
+function refresh() {
+  if (!inflight) inflight = doRefresh().finally(() => { inflight = null; });
+  return inflight;
+}
+
+// 30초 안의 재요청은 건너뛰고, 장이 닫힌 종목은 종가를 한 번 받은 뒤로는 부르지 않는다
+async function doRefresh() {
+  const now = Date.now();
+  const { quotes: old = {}, checkedAt } = await chrome.storage.local.get(['quotes', 'checkedAt']);
+  const userList = await getList();
+  // 미국 종목이 있으면 원화 환산용 환율도 같이 받는다
+  const list = needsFx(userList, old) ? [...userList, { symbol: FX_SYMBOL }] : userList;
+  const toFetch = planRefresh({ list, quotes: old, checkedAt, now });
+
   const quotes = {};
-  await Promise.all(list.map(async (item) => {
+  for (const item of list) quotes[item.symbol] = old[item.symbol] || null;
+  await Promise.all(toFetch.map(async (sym) => {
     try {
-      const q = await fetchQuote(item.symbol);
-      quotes[item.symbol] = q || old[item.symbol] || null;
-    } catch (e) {
-      quotes[item.symbol] = old[item.symbol] || null; // 실패하면 직전 값 유지
-    }
+      const q = await fetchQuote(sym);
+      if (q) quotes[sym] = { ...q, fetchedAt: now };
+    } catch (e) { /* 실패하면 직전 값 유지 */ }
   }));
-  await chrome.storage.local.set({ quotes, updatedAt: Date.now() });
+
+  const update = { quotes, checkedAt: now };
+  if (toFetch.length) update.updatedAt = now; // 실제로 받아온 시각만 표시
+  await chrome.storage.local.set(update);
 }
 
 // 입력값(005930, nvda 등)을 실제 조회되는 심볼로 확정

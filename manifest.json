@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Money Check",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "모든 페이지 오른쪽 위에 내가 고른 주식 시세를 작게 띄워줍니다.",
   "permissions": ["storage", "alarms", "scripting"],
   "host_permissions": ["https://query1.finance.yahoo.com/*", "http://*/*", "https://*/*"],
