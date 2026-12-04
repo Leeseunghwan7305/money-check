@@ -5,7 +5,7 @@
   // 확장을 다시 로드하면 예전 위젯이 멈춘 채 남으므로 지우고 새로 만든다
   const stale = document.getElementById('money-check-widget');
   if (stale) stale.remove();
-  const { DEFAULT_LIST, FX_SYMBOL, priceParts, formatChange, direction } = self.MC;
+  const { DEFAULT_LIST, FX_SYMBOL, priceParts, formatChange, direction, clampPos } = self.MC;
 
   const host = document.createElement('div');
   host.id = 'money-check-widget';
@@ -18,10 +18,11 @@
         font: 11px/1.4 -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
         background: rgba(20, 20, 24, 0.82); color: #eee;
         border-radius: 6px; padding: 4px 6px; min-width: 150px;
-        box-shadow: 0 2px 8px rgba(0,0,0,.25); user-select: none;
+        box-shadow: 0 2px 8px rgba(0,0,0,.25); user-select: none; cursor: grab;
         opacity: .9; transition: opacity .15s;
       }
       .box:hover { opacity: 1; }
+      .box.dragging { cursor: grabbing; opacity: 1; transition: none; }
       .row { display: flex; gap: 8px; justify-content: space-between; white-space: nowrap; }
       .name { flex: 1; overflow: hidden; text-overflow: ellipsis; max-width: 70px; }
       .price { font-variant-numeric: tabular-nums; }
@@ -49,6 +50,40 @@
     chrome.storage.local.set({ collapsed: !collapsed });
   });
 
+  // ── 끌어서 옮기기 (위치는 모든 사이트 공통으로 저장) ──
+  let pos = null;
+  function applyPos(p) {
+    const r = box.getBoundingClientRect();
+    pos = clampPos(p, { width: r.width, height: r.height },
+      { width: document.documentElement.clientWidth, height: window.innerHeight });
+    box.style.right = pos.right + 'px';
+    box.style.top = pos.top + 'px';
+  }
+
+  box.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('.bar span')) return; // ⚙ / – 버튼은 클릭으로
+    e.preventDefault();
+    box.setPointerCapture(e.pointerId);
+    box.classList.add('dragging');
+    const start = { x: e.clientX, y: e.clientY, right: pos.right, top: pos.top };
+    const move = (ev) => applyPos({
+      right: start.right - (ev.clientX - start.x),
+      top: start.top + (ev.clientY - start.y),
+    });
+    const end = () => {
+      box.classList.remove('dragging');
+      box.removeEventListener('pointermove', move);
+      box.removeEventListener('pointerup', end);
+      box.removeEventListener('pointercancel', end);
+      chrome.storage.local.set({ pos });
+    };
+    box.addEventListener('pointermove', move);
+    box.addEventListener('pointerup', end);
+    box.addEventListener('pointercancel', end);
+  });
+
+  window.addEventListener('resize', () => applyPos(pos));
+
   function el(tag, cls, text) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -59,7 +94,7 @@
   async function render() {
     const [{ list }, local] = await Promise.all([
       chrome.storage.sync.get('list'),
-      chrome.storage.local.get(['quotes', 'hidden', 'collapsed']),
+      chrome.storage.local.get(['quotes', 'hidden', 'collapsed', 'pos']),
     ]);
     const items = Array.isArray(list) ? list : DEFAULT_LIST;
     const quotes = local.quotes || {};
@@ -70,7 +105,7 @@
     toggle.textContent = local.collapsed ? '＋' : '–';
 
     rows.replaceChildren();
-    if (!items.length) { rows.append(el('div', 'empty', '⚙에서 종목 추가')); return; }
+    if (!items.length) rows.append(el('div', 'empty', '⚙에서 종목 추가'));
     for (const item of items) {
       const q = quotes[item.symbol];
       const row = el('div', 'row');
@@ -88,6 +123,7 @@
       }
       rows.append(row);
     }
+    if (!box.classList.contains('dragging')) applyPos(local.pos);
   }
 
   chrome.storage.onChanged.addListener(render);

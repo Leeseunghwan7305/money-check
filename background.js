@@ -1,5 +1,8 @@
 importScripts('lib/core.js');
-const { DEFAULT_LIST, candidates, chartUrl, parseChart, planRefresh, FX_SYMBOL, needsFx } = self.MC;
+const {
+  DEFAULT_LIST, candidates, chartUrl, parseChart, planRefresh, FX_SYMBOL, needsFx,
+  quoteSource, naverUrl, parseNaver,
+} = self.MC;
 
 const ALARM = 'refresh-quotes';
 
@@ -8,10 +11,26 @@ async function getList() {
   return Array.isArray(list) ? list : DEFAULT_LIST;
 }
 
-async function fetchQuote(symbol) {
-  const res = await fetch(chartUrl(symbol));
+async function fetchJson(url) {
+  const res = await fetch(url);
   if (!res.ok) return null;
-  return parseChart(await res.json());
+  return res.json();
+}
+
+async function fetchYahoo(symbol) {
+  return parseChart(await fetchJson(chartUrl(symbol)));
+}
+
+// 국내 종목은 네이버(실시간) 우선, 실패하면 Yahoo(약 20분 지연)
+async function fetchQuote(symbol) {
+  const src = quoteSource(symbol);
+  if (src.provider === 'naver') {
+    try {
+      const q = parseNaver(await fetchJson(src.url));
+      if (q) return { ...q, symbol };
+    } catch (e) { /* Yahoo로 대체 */ }
+  }
+  return fetchYahoo(symbol);
 }
 
 // 여러 탭이 동시에 요청해도 갱신은 한 번만 돈다
@@ -46,9 +65,17 @@ async function doRefresh() {
 
 // 입력값(005930, nvda 등)을 실제 조회되는 심볼로 확정
 async function resolve(input) {
+  const code = String(input || '').trim();
+  if (/^\d{6}$/.test(code)) {
+    // 네이버는 코스피/코스닥 구분과 한글 이름을 같이 준다
+    try {
+      const q = parseNaver(await fetchJson(naverUrl(code)));
+      if (q) return { symbol: q.symbol, longName: q.longName };
+    } catch (e) { /* Yahoo로 대체 */ }
+  }
   for (const sym of candidates(input)) {
     try {
-      const q = await fetchQuote(sym);
+      const q = await fetchYahoo(sym);
       if (q) return { symbol: q.symbol, longName: q.longName };
     } catch (e) { /* 다음 후보 */ }
   }
