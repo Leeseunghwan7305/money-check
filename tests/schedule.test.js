@@ -53,26 +53,35 @@ test('shouldFetch: 모르는 시장은 항상 받아옴', () => {
   assert.strictEqual(MC.shouldFetch('BTC-USD', { fetchedAt: now - 60000 }, now), true);
 });
 
-test('planRefresh: 30초 안에 다시 부르면 아무것도 안 받음', () => {
+test('planRefresh: 국내 종목은 7초 간격 (네이버 실시간)', () => {
   const now = T('2026-12-04T01:00:00Z'); // 국내 장중
   const list = [{ symbol: '005930.KS' }];
-  const quotes = { '005930.KS': { fetchedAt: now - 10000 } };
-  assert.deepStrictEqual(MC.planRefresh({ list, quotes, checkedAt: now - 10000, now }), []);
+  assert.deepStrictEqual(MC.planRefresh({ list, quotes: { '005930.KS': { fetchedAt: now - 3000 } }, now }), []);
+  assert.deepStrictEqual(MC.planRefresh({ list, quotes: { '005930.KS': { fetchedAt: now - 7000 } }, now }), ['005930.KS']);
 });
 
-test('planRefresh: 30초 안이어도 새로 추가된 종목은 받음', () => {
+test('planRefresh: 해외 종목·환율은 30초 간격 (Yahoo 보호)', () => {
+  const now = T('2026-12-04T15:00:00Z'); // 미국 장중
+  const list = [{ symbol: 'NVDA' }, { symbol: 'KRW=X' }];
+  const fresh = { NVDA: { fetchedAt: now - 10000 }, 'KRW=X': { fetchedAt: now - 10000 } };
+  assert.deepStrictEqual(MC.planRefresh({ list, quotes: fresh, now }), []);
+  const old = { NVDA: { fetchedAt: now - 30000 }, 'KRW=X': { fetchedAt: now - 30000 } };
+  assert.deepStrictEqual(MC.planRefresh({ list, quotes: old, now }), ['NVDA', 'KRW=X']);
+});
+
+test('planRefresh: 간격 안이어도 새로 추가된 종목은 바로 받음', () => {
   const now = T('2026-12-04T01:00:00Z');
   const list = [{ symbol: '005930.KS' }, { symbol: '000660.KS' }];
-  const quotes = { '005930.KS': { fetchedAt: now - 10000 } };
-  assert.deepStrictEqual(MC.planRefresh({ list, quotes, checkedAt: now - 10000, now }), ['000660.KS']);
+  const quotes = { '005930.KS': { fetchedAt: now - 1000 } };
+  assert.deepStrictEqual(MC.planRefresh({ list, quotes, now }), ['000660.KS']);
 });
 
-test('planRefresh: 30초가 지나면 장 열린 종목만 받음', () => {
-  const now = T('2026-12-04T01:00:00Z'); // 한국 장중, 미국은 금 01:00Z = 목 20:00 EST (마감 후)
+test('planRefresh: 간격이 지나도 장 닫힌 종목은 안 받음', () => {
+  const now = T('2026-12-04T01:00:00Z'); // 한국 장중, 미국은 목 20:00 EST (마감 후)
   const list = [{ symbol: '005930.KS' }, { symbol: 'NVDA' }];
   const quotes = {
     '005930.KS': { fetchedAt: now - 60000 },
     NVDA: { fetchedAt: now - 60000 }, // 목요일 마감 뒤에 이미 받음
   };
-  assert.deepStrictEqual(MC.planRefresh({ list, quotes, checkedAt: now - 60000, now }), ['005930.KS']);
+  assert.deepStrictEqual(MC.planRefresh({ list, quotes, now }), ['005930.KS']);
 });

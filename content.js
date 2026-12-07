@@ -1,11 +1,13 @@
 // 모든 페이지 오른쪽 위에 작은 시세 위젯을 띄운다 (Shadow DOM으로 페이지 CSS와 격리)
 (function () {
-  if (window.top !== window || window.__moneyCheckLoaded) return;
-  window.__moneyCheckLoaded = true;
-  // 확장을 다시 로드하면 예전 위젯이 멈춘 채 남으므로 지우고 새로 만든다
+  if (window.top !== window) return;
+  // 이전 인스턴스(같은 탭에 먼저 들어온 것, 또는 확장 ↻ 전의 옛 버전)를 정리하고 새로 띄운다.
+  // ↻ 뒤에도 같은 isolated world의 전역이 남으므로 "이미 로드됨" 플래그로 막으면 새 버전이 못 들어온다.
+  const TEARDOWN = 'money-check:teardown';
+  window.dispatchEvent(new CustomEvent(TEARDOWN));
   const stale = document.getElementById('money-check-widget');
-  if (stale) stale.remove();
-  const { DEFAULT_LIST, FX_SYMBOL, priceParts, formatChange, direction, clampPos } = self.MC;
+  if (stale) stale.remove(); // 정리 신호를 모르는 옛 버전(0.3 이하) 위젯
+  const { DEFAULT_LIST, FX_SYMBOL, priceParts, formatChange, direction } = self.MC;
 
   const host = document.createElement('div');
   host.id = 'money-check-widget';
@@ -18,11 +20,10 @@
         font: 11px/1.4 -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
         background: rgba(20, 20, 24, 0.82); color: #eee;
         border-radius: 6px; padding: 4px 6px; min-width: 150px;
-        box-shadow: 0 2px 8px rgba(0,0,0,.25); user-select: none; cursor: grab;
+        box-shadow: 0 2px 8px rgba(0,0,0,.25); user-select: none;
         opacity: .9; transition: opacity .15s;
       }
       .box:hover { opacity: 1; }
-      .box.dragging { cursor: grabbing; opacity: 1; transition: none; }
       .row { display: flex; gap: 8px; justify-content: space-between; white-space: nowrap; }
       .name { flex: 1; overflow: hidden; text-overflow: ellipsis; max-width: 70px; }
       .price { font-variant-numeric: tabular-nums; }
@@ -50,40 +51,6 @@
     chrome.storage.local.set({ collapsed: !collapsed });
   });
 
-  // ── 끌어서 옮기기 (위치는 모든 사이트 공통으로 저장) ──
-  let pos = null;
-  function applyPos(p) {
-    const r = box.getBoundingClientRect();
-    pos = clampPos(p, { width: r.width, height: r.height },
-      { width: document.documentElement.clientWidth, height: window.innerHeight });
-    box.style.right = pos.right + 'px';
-    box.style.top = pos.top + 'px';
-  }
-
-  box.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('.bar span')) return; // ⚙ / – 버튼은 클릭으로
-    e.preventDefault();
-    box.setPointerCapture(e.pointerId);
-    box.classList.add('dragging');
-    const start = { x: e.clientX, y: e.clientY, right: pos.right, top: pos.top };
-    const move = (ev) => applyPos({
-      right: start.right - (ev.clientX - start.x),
-      top: start.top + (ev.clientY - start.y),
-    });
-    const end = () => {
-      box.classList.remove('dragging');
-      box.removeEventListener('pointermove', move);
-      box.removeEventListener('pointerup', end);
-      box.removeEventListener('pointercancel', end);
-      chrome.storage.local.set({ pos });
-    };
-    box.addEventListener('pointermove', move);
-    box.addEventListener('pointerup', end);
-    box.addEventListener('pointercancel', end);
-  });
-
-  window.addEventListener('resize', () => applyPos(pos));
-
   function el(tag, cls, text) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -94,7 +61,7 @@
   async function render() {
     const [{ list }, local] = await Promise.all([
       chrome.storage.sync.get('list'),
-      chrome.storage.local.get(['quotes', 'hidden', 'collapsed', 'pos']),
+      chrome.storage.local.get(['quotes', 'hidden', 'collapsed']),
     ]);
     const items = Array.isArray(list) ? list : DEFAULT_LIST;
     const quotes = local.quotes || {};
@@ -123,10 +90,26 @@
       }
       rows.append(row);
     }
-    if (!box.classList.contains('dragging')) applyPos(local.pos);
   }
 
+  // 화면에 보이는 탭에서만 7초마다 갱신을 요청 (실제 호출 여부는 background가 종목별 간격으로 판단)
+  const TICK_MS = 7000;
+  function tick() {
+    if (document.visibilityState !== 'visible' || host.style.display === 'none') return;
+    try { chrome.runtime.sendMessage({ type: 'refresh' }).catch(() => {}); }
+    catch (e) { clearInterval(timer); } // 확장이 다시 로드돼 끊긴 옛 스크립트
+  }
+  const timer = setInterval(tick, TICK_MS);
+  document.addEventListener('visibilitychange', tick);
+
   chrome.storage.onChanged.addListener(render);
+  window.addEventListener(TEARDOWN, function teardown() {
+    window.removeEventListener(TEARDOWN, teardown);
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', tick);
+    try { chrome.storage.onChanged.removeListener(render); } catch (e) { /* 이미 끊긴 컨텍스트 */ }
+    host.remove();
+  });
   (document.body || document.documentElement).appendChild(host);
   render();
   chrome.runtime.sendMessage({ type: 'refresh' }).catch(() => {});

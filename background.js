@@ -1,7 +1,7 @@
 importScripts('lib/core.js');
 const {
   DEFAULT_LIST, candidates, chartUrl, parseChart, planRefresh, FX_SYMBOL, needsFx,
-  quoteSource, naverUrl, parseNaver,
+  quoteSource, naverUrl, parseNaver, naverPollingUrl, parseNaverPolling,
 } = self.MC;
 
 const ALARM = 'refresh-quotes';
@@ -21,16 +21,26 @@ async function fetchYahoo(symbol) {
   return parseChart(await fetchJson(chartUrl(symbol)));
 }
 
-// 국내 종목은 네이버(실시간) 우선, 실패하면 Yahoo(약 20분 지연)
-async function fetchQuote(symbol) {
-  const src = quoteSource(symbol);
-  if (src.provider === 'naver') {
+// 국내 종목은 네이버 실시간 폴링 API로 한 번에, 나머지(와 네이버 실패분)는 Yahoo로 하나씩
+async function fetchQuotes(symbols) {
+  const result = {};
+  const kr = symbols.filter((s) => quoteSource(s).provider === 'naver');
+  if (kr.length) {
     try {
-      const q = parseNaver(await fetchJson(src.url));
-      if (q) return { ...q, symbol };
-    } catch (e) { /* Yahoo로 대체 */ }
+      const byCode = {};
+      for (const q of Object.values(parseNaverPolling(await fetchJson(naverPollingUrl(kr.map((s) => s.slice(0, 6))))))) {
+        byCode[q.symbol.slice(0, 6)] = q;
+      }
+      for (const s of kr) if (byCode[s.slice(0, 6)]) result[s] = { ...byCode[s.slice(0, 6)], symbol: s };
+    } catch (e) { /* 아래에서 Yahoo로 대체 */ }
   }
-  return fetchYahoo(symbol);
+  await Promise.all(symbols.filter((s) => !result[s]).map(async (s) => {
+    try {
+      const q = await fetchYahoo(s); // 국내 종목은 약 20분 지연
+      if (q) result[s] = q;
+    } catch (e) { /* 실패하면 직전 값 유지 */ }
+  }));
+  return result;
 }
 
 // 여러 탭이 동시에 요청해도 갱신은 한 번만 돈다
@@ -40,27 +50,23 @@ function refresh() {
   return inflight;
 }
 
-// 30초 안의 재요청은 건너뛰고, 장이 닫힌 종목은 종가를 한 번 받은 뒤로는 부르지 않는다
+// 종목마다 간격(국내 7초 / 해외·환율 30초)이 안 지났거나 장이 닫혔으면 건너뛴다
 async function doRefresh() {
   const now = Date.now();
-  const { quotes: old = {}, checkedAt } = await chrome.storage.local.get(['quotes', 'checkedAt']);
+  const { quotes: old = {} } = await chrome.storage.local.get('quotes');
   const userList = await getList();
   // 미국 종목이 있으면 원화 환산용 환율도 같이 받는다
   const list = needsFx(userList, old) ? [...userList, { symbol: FX_SYMBOL }] : userList;
-  const toFetch = planRefresh({ list, quotes: old, checkedAt, now });
+  const toFetch = planRefresh({ list, quotes: old, now });
+  if (!toFetch.length) return; // 저장도 안 해서 위젯이 쓸데없이 다시 그려지지 않게
 
+  const fetched = await fetchQuotes(toFetch);
   const quotes = {};
-  for (const item of list) quotes[item.symbol] = old[item.symbol] || null;
-  await Promise.all(toFetch.map(async (sym) => {
-    try {
-      const q = await fetchQuote(sym);
-      if (q) quotes[sym] = { ...q, fetchedAt: now };
-    } catch (e) { /* 실패하면 직전 값 유지 */ }
-  }));
-
-  const update = { quotes, checkedAt: now };
-  if (toFetch.length) update.updatedAt = now; // 실제로 받아온 시각만 표시
-  await chrome.storage.local.set(update);
+  for (const item of list) {
+    const q = fetched[item.symbol];
+    quotes[item.symbol] = q ? { ...q, fetchedAt: now } : old[item.symbol] || null;
+  }
+  await chrome.storage.local.set({ quotes, updatedAt: now });
 }
 
 // 입력값(005930, nvda 등)을 실제 조회되는 심볼로 확정

@@ -52,4 +52,6 @@ document.getElementById('settings').addEventListener('click', () => chrome.runti
 
 chrome.storage.onChanged.addListener(render);
 render();
-chrome.runtime.sendMessage({ type: 'refresh' }).catch(() => {});
+const requestRefresh = () => chrome.runtime.sendMessage({ type: 'refresh' }).catch(() => {});
+requestRefresh();
+setInterval(requestRefresh, 7000); // 팝업이 열려 있는 동안 계속 갱신
