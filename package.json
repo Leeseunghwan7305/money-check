@@ -1,10 +1,9 @@
 {
   "name": "money-check",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "툴바 팝업으로 보는 주식 시세 (크롬 확장)",
   "scripts": {
-    "test": "node --test tests/",
-    "check:us": "node scripts/check-us-realtime.js"
+    "test": "node --test tests/"
   }
 }

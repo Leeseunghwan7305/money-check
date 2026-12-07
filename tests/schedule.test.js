@@ -60,13 +60,13 @@ test('planRefresh: 국내 종목은 7초 간격 (네이버 실시간)', () => {
   assert.deepStrictEqual(MC.planRefresh({ list, quotes: { '005930.KS': { fetchedAt: now - 7000 } }, now }), ['005930.KS']);
 });
 
-test('planRefresh: 해외 종목·환율은 30초 간격 (Yahoo 보호)', () => {
+test('planRefresh: 미국 종목은 7초(네이버), 환율은 30초(Yahoo) 간격', () => {
   const now = T('2026-12-04T15:00:00Z'); // 미국 장중
   const list = [{ symbol: 'NVDA' }, { symbol: 'KRW=X' }];
-  const fresh = { NVDA: { fetchedAt: now - 10000 }, 'KRW=X': { fetchedAt: now - 10000 } };
-  assert.deepStrictEqual(MC.planRefresh({ list, quotes: fresh, now }), []);
-  const old = { NVDA: { fetchedAt: now - 30000 }, 'KRW=X': { fetchedAt: now - 30000 } };
-  assert.deepStrictEqual(MC.planRefresh({ list, quotes: old, now }), ['NVDA', 'KRW=X']);
+  const q = (ago) => ({ NVDA: { fetchedAt: now - ago }, 'KRW=X': { fetchedAt: now - ago } });
+  assert.deepStrictEqual(MC.planRefresh({ list, quotes: q(3000), now }), []);
+  assert.deepStrictEqual(MC.planRefresh({ list, quotes: q(10000), now }), ['NVDA']);
+  assert.deepStrictEqual(MC.planRefresh({ list, quotes: q(30000), now }), ['NVDA', 'KRW=X']);
 });
 
 test('planRefresh: 간격 안이어도 새로 추가된 종목은 바로 받음', () => {

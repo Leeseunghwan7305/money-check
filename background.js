@@ -2,6 +2,7 @@ importScripts('lib/core.js');
 const {
   DEFAULT_LIST, candidates, chartUrl, parseChart, planRefresh, FX_SYMBOL, needsFx,
   quoteSource, naverUrl, parseNaver, naverPollingUrl, parseNaverPolling,
+  isUsTicker, naverWorldPollingUrl, naverAutocompleteUrl, pickNaverWorldCode, parseNaverWorldPolling,
 } = self.MC;
 
 async function getList() {
@@ -19,7 +20,26 @@ async function fetchYahoo(symbol) {
   return parseChart(await fetchJson(chartUrl(symbol)));
 }
 
-// 국내 종목은 네이버 실시간 폴링 API로 한 번에, 나머지(와 네이버 실패분)는 Yahoo로 하나씩
+// 미국 티커 → 네이버 코드(NVDA → NVDA.O). 한 번 찾으면 저장해 두고 다시 쓴다.
+async function lookupWorldCode(ticker) {
+  try { return pickNaverWorldCode(await fetchJson(naverAutocompleteUrl(ticker)), ticker); }
+  catch (e) { return undefined; } // 네트워크 실패: 저장하지 않고 다음에 다시 시도
+}
+
+async function worldCodesFor(tickers) {
+  const { naverCodes = {} } = await chrome.storage.local.get('naverCodes');
+  const missing = tickers.filter((t) => !(t in naverCodes));
+  if (missing.length) {
+    await Promise.all(missing.map(async (t) => {
+      const hit = await lookupWorldCode(t);
+      if (hit !== undefined) naverCodes[t] = hit ? hit.code : null; // null = 네이버에 없음 → Yahoo
+    }));
+    await chrome.storage.local.set({ naverCodes });
+  }
+  return naverCodes;
+}
+
+// 국내·미국 종목은 네이버 실시간 폴링 API로 시장별 한 번에, 나머지(환율, 네이버 실패분)는 Yahoo로 하나씩
 async function fetchQuotes(symbols) {
   const result = {};
   const kr = symbols.filter((s) => quoteSource(s).provider === 'naver');
@@ -30,6 +50,17 @@ async function fetchQuotes(symbols) {
         byCode[q.symbol.slice(0, 6)] = q;
       }
       for (const s of kr) if (byCode[s.slice(0, 6)]) result[s] = { ...byCode[s.slice(0, 6)], symbol: s };
+    } catch (e) { /* 아래에서 Yahoo로 대체 */ }
+  }
+  const us = symbols.filter(isUsTicker);
+  if (us.length) {
+    try {
+      const codes = await worldCodesFor(us);
+      const known = us.filter((t) => codes[t]);
+      if (known.length) {
+        const byTicker = parseNaverWorldPolling(await fetchJson(naverWorldPollingUrl(known.map((t) => codes[t]))));
+        for (const t of known) if (byTicker[t]) result[t] = byTicker[t];
+      }
     } catch (e) { /* 아래에서 Yahoo로 대체 */ }
   }
   await Promise.all(symbols.filter((s) => !result[s]).map(async (s) => {
@@ -48,7 +79,7 @@ function refresh() {
   return inflight;
 }
 
-// 종목마다 간격(국내 7초 / 해외·환율 30초)이 안 지났거나 장이 닫혔으면 건너뛴다
+// 종목마다 간격(국내·미국 7초 / 환율 30초)이 안 지났거나 장이 닫혔으면 건너뛴다
 async function doRefresh() {
   const now = Date.now();
   const { quotes: old = {} } = await chrome.storage.local.get('quotes');
@@ -76,6 +107,16 @@ async function resolve(input) {
       const q = parseNaver(await fetchJson(naverUrl(code)));
       if (q) return { symbol: q.symbol, longName: q.longName };
     } catch (e) { /* Yahoo로 대체 */ }
+  }
+  if (isUsTicker(code.toUpperCase())) {
+    // 미국 종목: 네이버에서 찾으면 한글 이름으로, 코드도 미리 저장
+    const hit = await lookupWorldCode(code.toUpperCase());
+    if (hit) {
+      const { naverCodes = {} } = await chrome.storage.local.get('naverCodes');
+      naverCodes[code.toUpperCase()] = hit.code;
+      await chrome.storage.local.set({ naverCodes });
+      return { symbol: code.toUpperCase(), longName: hit.name || code.toUpperCase() };
+    }
   }
   for (const sym of candidates(input)) {
     try {

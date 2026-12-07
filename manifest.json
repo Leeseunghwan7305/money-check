@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Money Check",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "툴바 아이콘을 누르면 내가 고른 주식 시세를 작은 팝업으로 보여줍니다.",
   "permissions": [
     "storage"
@@ -9,7 +9,8 @@
   "host_permissions": [
     "https://query1.finance.yahoo.com/*",
     "https://polling.finance.naver.com/*",
-    "https://m.stock.naver.com/*"
+    "https://m.stock.naver.com/*",
+    "https://ac.stock.naver.com/*"
   ],
   "background": {
     "service_worker": "background.js"
