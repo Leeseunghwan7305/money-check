@@ -1,15 +1,40 @@
 {
   "manifest_version": 3,
   "name": "Money Check",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "툴바 아이콘을 누르면 내가 고른 주식 시세를 작은 팝업으로 보여줍니다.",
-  "permissions": ["storage"],
+  "permissions": [
+    "storage"
+  ],
   "host_permissions": [
     "https://query1.finance.yahoo.com/*",
     "https://polling.finance.naver.com/*",
     "https://m.stock.naver.com/*"
   ],
-  "background": { "service_worker": "background.js" },
-  "action": { "default_title": "Money Check", "default_popup": "popup.html" },
-  "options_page": "options.html"
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Money Check",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "options_page": "options.html",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+M"
+      },
+      "description": "시세 팝업 열기/닫기"
+    }
+  }
 }
