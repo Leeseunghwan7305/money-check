@@ -4,8 +4,6 @@ const {
   quoteSource, naverUrl, parseNaver, naverPollingUrl, parseNaverPolling,
 } = self.MC;
 
-const ALARM = 'refresh-quotes';
-
 async function getList() {
   const { list } = await chrome.storage.sync.get('list');
   return Array.isArray(list) ? list : DEFAULT_LIST;
@@ -58,7 +56,7 @@ async function doRefresh() {
   // 미국 종목이 있으면 원화 환산용 환율도 같이 받는다
   const list = needsFx(userList, old) ? [...userList, { symbol: FX_SYMBOL }] : userList;
   const toFetch = planRefresh({ list, quotes: old, now });
-  if (!toFetch.length) return; // 저장도 안 해서 위젯이 쓸데없이 다시 그려지지 않게
+  if (!toFetch.length) return; // 저장도 안 해서 팝업이 쓸데없이 다시 그려지지 않게
 
   const fetched = await fetchQuotes(toFetch);
   const quotes = {};
@@ -88,32 +86,14 @@ async function resolve(input) {
   return null;
 }
 
-function ensureAlarm() {
-  chrome.alarms.get(ALARM, (a) => {
-    if (!a) chrome.alarms.create(ALARM, { periodInMinutes: 1 });
-  });
-}
-
-// 설치/업데이트 전에 이미 열려 있던 탭에도 위젯을 넣는다 (크롬은 새로 연 페이지에만 자동 주입)
-async function injectIntoOpenTabs() {
-  const tabs = await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'] });
-  await Promise.all(tabs.map((tab) =>
-    chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['lib/core.js', 'content.js'] })
-      .catch(() => { /* 웹스토어 등 주입 불가 페이지 */ })));
-}
-
+// 시세는 팝업이 열려 있을 때만 받는다 (팝업이 7초마다 refresh 요청). 닫혀 있으면 호출 0.
 chrome.runtime.onInstalled.addListener(async () => {
   const { list } = await chrome.storage.sync.get('list');
   if (!Array.isArray(list)) await chrome.storage.sync.set({ list: DEFAULT_LIST });
-  ensureAlarm();
-  await refresh();
-  injectIntoOpenTabs();
+  // 0.4 이하에서 쓰던 페이지 위젯 관련 값과 알람 정리
+  await chrome.storage.local.remove(['hidden', 'collapsed', 'pos', 'checkedAt']);
+  if (chrome.alarms) chrome.alarms.clearAll();
 });
-
-chrome.runtime.onStartup.addListener(() => { ensureAlarm(); refresh(); });
-ensureAlarm();
-
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) refresh(); });
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'sync' && changes.list) refresh();
@@ -122,5 +102,4 @@ chrome.storage.onChanged.addListener((changes, area) => {
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === 'resolve') { resolve(msg.input).then(sendResponse); return true; }
   if (msg.type === 'refresh') { refresh().then(() => sendResponse(true)); return true; }
-  if (msg.type === 'openOptions') { chrome.runtime.openOptionsPage(); }
 });

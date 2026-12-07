@@ -1,7 +1,6 @@
 const { DEFAULT_LIST, FX_SYMBOL, priceParts, formatChange, direction } = self.MC;
 const rows = document.getElementById('rows');
 const timeEl = document.getElementById('time');
-const toggleBtn = document.getElementById('toggle');
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -13,7 +12,7 @@ function el(tag, cls, text) {
 async function render() {
   const [{ list }, local] = await Promise.all([
     chrome.storage.sync.get('list'),
-    chrome.storage.local.get(['quotes', 'hidden', 'updatedAt']),
+    chrome.storage.local.get(['quotes', 'updatedAt']),
   ]);
   const items = Array.isArray(list) ? list : DEFAULT_LIST;
   const quotes = local.quotes || {};
@@ -41,13 +40,8 @@ async function render() {
   timeEl.textContent = (local.updatedAt
     ? '업데이트 ' + new Date(local.updatedAt).toLocaleTimeString('ko-KR')
     : '') + (fx ? ` · 환율 ${fx.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}원` : '');
-  toggleBtn.textContent = local.hidden ? '페이지에 띄우기' : '페이지에서 숨기기';
 }
 
-toggleBtn.addEventListener('click', async () => {
-  const { hidden = false } = await chrome.storage.local.get('hidden');
-  await chrome.storage.local.set({ hidden: !hidden });
-});
 document.getElementById('settings').addEventListener('click', () => chrome.runtime.openOptionsPage());
 
 chrome.storage.onChanged.addListener(render);

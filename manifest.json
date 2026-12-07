@@ -1,18 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Money Check",
-  "version": "0.4.1",
-  "description": "모든 페이지 오른쪽 위에 내가 고른 주식 시세를 작게 띄워줍니다.",
-  "permissions": ["storage", "alarms", "scripting"],
-  "host_permissions": ["https://query1.finance.yahoo.com/*", "http://*/*", "https://*/*"],
+  "version": "0.5.0",
+  "description": "툴바 아이콘을 누르면 내가 고른 주식 시세를 작은 팝업으로 보여줍니다.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://query1.finance.yahoo.com/*",
+    "https://polling.finance.naver.com/*",
+    "https://m.stock.naver.com/*"
+  ],
   "background": { "service_worker": "background.js" },
   "action": { "default_title": "Money Check", "default_popup": "popup.html" },
-  "options_page": "options.html",
-  "content_scripts": [
-    {
-      "matches": ["http://*/*", "https://*/*"],
-      "js": ["lib/core.js", "content.js"],
-      "run_at": "document_idle"
-    }
-  ]
+  "options_page": "options.html"
 }
