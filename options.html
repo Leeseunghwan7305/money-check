@@ -13,7 +13,14 @@
     button { cursor: pointer; }
     form { display: flex; gap: 6px; margin-top: 16px; }
     input { padding: 6px; border: 1px solid #ccc; border-radius: 4px; }
-    #symbol { width: 120px; } #name { flex: 1; }
+    #symbol { width: 170px; } #name { flex: 1; }
+    .field { position: relative; }
+    #suggest { position: absolute; top: 100%; left: 0; z-index: 1; width: 300px; margin: 2px 0 0; background: #fff;
+      border: 1px solid #ccc; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,.12); max-height: 260px; overflow-y: auto; }
+    #suggest:empty { display: none; }
+    #suggest li { padding: 6px 8px; border-bottom: 1px solid #f2f2f2; cursor: pointer; }
+    #suggest li.active, #suggest li:hover { background: #eef4ff; }
+    #suggest .mkt { color: #888; font-size: 12px; }
     .hint { color: #888; font-size: 12px; }
     #msg { min-height: 1.5em; font-size: 13px; }
     .err { color: #c33; } .ok { color: #2a7; }
@@ -23,11 +30,14 @@
   <h1>📈 내 종목 리스트</h1>
   <ul id="list"></ul>
   <form id="add">
-    <input id="symbol" placeholder="005930 / NVDA" required>
+    <div class="field">
+      <input id="symbol" placeholder="삼성전자 / 005930 / NVDA" autocomplete="off" required>
+      <ul id="suggest"></ul>
+    </div>
     <input id="name" placeholder="표시 이름 (선택)">
     <button type="submit">추가</button>
   </form>
-  <p class="hint">국내는 6자리 종목코드(예: 005930), 해외는 티커(예: NVDA, BMNR)를 입력하세요. 시세는 툴바의 Money Check 아이콘을 누르면 팝업으로 볼 수 있어요.</p>
+  <p class="hint">종목 이름(예: 삼성전자, 엔비디아, apple)으로 검색하거나, 국내는 6자리 종목코드(예: 005930), 미국은 티커(예: NVDA)를 입력하세요. 시세는 툴바의 Money Check 아이콘을 누르면 팝업으로 볼 수 있어요.</p>
   <div id="msg"></div>
   <script src="lib/core.js"></script>
   <script src="options.js"></script>

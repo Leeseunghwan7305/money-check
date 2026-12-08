@@ -1,6 +1,6 @@
 {
   "name": "money-check",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "description": "툴바 팝업으로 보는 주식 시세 (크롬 확장)",
   "scripts": {

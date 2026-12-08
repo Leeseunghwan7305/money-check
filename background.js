@@ -2,7 +2,7 @@ importScripts('lib/core.js');
 const {
   DEFAULT_LIST, candidates, chartUrl, parseChart, planRefresh, FX_SYMBOL, needsFx,
   quoteSource, naverUrl, parseNaver, naverPollingUrl, parseNaverPolling,
-  isUsTicker, naverWorldPollingUrl, naverAutocompleteUrl, pickNaverWorldCode, parseNaverWorldPolling,
+  isUsTicker, naverWorldPollingUrl, naverAutocompleteUrl, pickNaverWorldCode, parseNaverWorldPolling, parseNaverSearch,
 } = self.MC;
 
 async function getList() {
@@ -127,6 +127,22 @@ async function resolve(input) {
   return null;
 }
 
+// 이름(삼성, 엔비디아, apple 등)으로 종목 찾기. 미국 종목의 네이버 코드는 미리 저장해 둔다.
+async function search(query) {
+  const q = String(query || '').trim();
+  if (!q) return [];
+  let found;
+  try { found = parseNaverSearch(await fetchJson(naverAutocompleteUrl(q))); }
+  catch (e) { return []; }
+  const us = found.filter((f) => f.naverCode);
+  if (us.length) {
+    const { naverCodes = {} } = await chrome.storage.local.get('naverCodes');
+    for (const f of us) naverCodes[f.symbol] = f.naverCode;
+    await chrome.storage.local.set({ naverCodes });
+  }
+  return found.map(({ symbol, name, market }) => ({ symbol, name, market }));
+}
+
 // 시세는 팝업이 열려 있을 때만 받는다 (팝업이 7초마다 refresh 요청). 닫혀 있으면 호출 0.
 chrome.runtime.onInstalled.addListener(async () => {
   const { list } = await chrome.storage.sync.get('list');
@@ -142,5 +158,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === 'resolve') { resolve(msg.input).then(sendResponse); return true; }
+  if (msg.type === 'search') { search(msg.query).then(sendResponse); return true; }
   if (msg.type === 'refresh') { refresh().then(() => sendResponse(true)); return true; }
 });

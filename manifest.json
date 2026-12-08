@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Money Check",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "툴바 아이콘을 누르면 내가 고른 주식 시세를 작은 팝업으로 보여줍니다.",
   "permissions": [
     "storage"
