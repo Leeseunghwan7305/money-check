@@ -77,11 +77,26 @@ test('planRefresh: 간격 안이어도 새로 추가된 종목은 바로 받음'
 });
 
 test('planRefresh: 간격이 지나도 장 닫힌 종목은 안 받음', () => {
-  const now = T('2026-12-04T01:00:00Z'); // 한국 장중, 미국은 목 20:00 EST (마감 후)
+  const now = T('2026-12-05T15:00:00Z'); // 토요일: 한국도, 미국 장외 거래도 쉼
   const list = [{ symbol: '005930.KS' }, { symbol: 'NVDA' }];
   const quotes = {
     '005930.KS': { fetchedAt: now - 60000 },
-    NVDA: { fetchedAt: now - 60000 }, // 목요일 마감 뒤에 이미 받음
+    NVDA: { fetchedAt: now - 60000 }, // 금요일 마감 뒤에 이미 받음
   };
-  assert.deepStrictEqual(MC.planRefresh({ list, quotes, now }), ['005930.KS']);
+  assert.deepStrictEqual(MC.planRefresh({ list, quotes, now }), []);
+});
+
+test('isUsExtendedOpen: 미국은 일 20:00 ~ 금 20:00 (ET) 동안 장외 거래가 열려 있음', () => {
+  assert.strictEqual(MC.isUsExtendedOpen(T('2026-12-07T12:58:00Z')), true);  // 월 07:58 EST 프리/데이마켓
+  assert.strictEqual(MC.isUsExtendedOpen(T('2026-12-04T01:00:00Z')), true);  // 목 20:00 EST 데이마켓
+  assert.strictEqual(MC.isUsExtendedOpen(T('2026-12-05T00:30:00Z')), true);  // 금 19:30 EST 애프터
+  assert.strictEqual(MC.isUsExtendedOpen(T('2026-12-05T01:30:00Z')), false); // 금 20:30 EST
+  assert.strictEqual(MC.isUsExtendedOpen(T('2026-12-05T15:00:00Z')), false); // 토
+  assert.strictEqual(MC.isUsExtendedOpen(T('2026-12-06T20:00:00Z')), false); // 일 15:00 EST
+  assert.strictEqual(MC.isUsExtendedOpen(T('2026-12-07T01:30:00Z')), true);  // 일 20:30 EST
+});
+
+test('shouldFetch: 미국 종목은 정규장이 닫혀도 장외 거래 중이면 받음', () => {
+  const now = T('2026-12-07T12:58:00Z'); // 월 07:58 EST
+  assert.strictEqual(MC.shouldFetch('NVDA', { fetchedAt: now - 60000 }, now), true);
 });

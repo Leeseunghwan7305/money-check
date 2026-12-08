@@ -36,6 +36,18 @@ async function render() {
       row.append(el('span', 'price flat', '불러오는 중…'));
     }
     rows.append(row);
+    if (q && q.ext) {
+      // 정규장이 닫혀 있을 때 장외 거래(데이·프리·애프터마켓) 가격
+      const d = direction(q.ext.changePct);
+      const p = priceParts({ price: q.ext.price, currency: q.currency }, fx);
+      const sub = el('div', 'row sub');
+      sub.append(el('span', 'name', q.ext.label));
+      const price = el('span', 'price ' + d, p.main);
+      if (p.krw) price.append(el('span', 'krw', p.krw));
+      sub.append(price);
+      sub.append(el('span', 'chg ' + d, formatChange(q.ext.changePct)));
+      rows.append(sub);
+    }
   }
   timeEl.textContent = (local.updatedAt
     ? '업데이트 ' + new Date(local.updatedAt).toLocaleTimeString('ko-KR')

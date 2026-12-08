@@ -44,3 +44,23 @@ test('미국 티커 판별', () => {
   assert.strictEqual(MC.isUsTicker('005930.KS'), false);
   assert.strictEqual(MC.isUsTicker('KRW=X'), false);
 });
+
+test('parseNaverWorldPolling: 장외 거래가 열려 있으면 장외 가격(ext)도 같이', () => {
+  const base = { symbolCode: 'NVDA', stockName: '엔비디아', closePrice: '138.81', fluctuationsRatio: '-7.81' };
+  const ext = (type, status) => ({ ...base, overMarketPriceInfo: {
+    tradingSessionType: type, overMarketStatus: status, overPrice: '136.59', fluctuationsRatio: '-1.60',
+    localTradedAt: '2026-12-07T02:58:20-05:00' } });
+  const q = MC.parseNaverWorldPolling({ datas: [ext('OVERNIGHT', 'OPEN')] }).NVDA;
+  assert.deepStrictEqual(q.ext, { label: '데이마켓', price: 136.59, changePct: -1.6,
+    time: Date.parse('2026-12-07T02:58:20-05:00') / 1000 });
+  assert.strictEqual(MC.parseNaverWorldPolling({ datas: [ext('PRE_MARKET', 'OPEN')] }).NVDA.ext.label, '프리마켓');
+  assert.strictEqual(MC.parseNaverWorldPolling({ datas: [ext('AFTER_MARKET', 'OPEN')] }).NVDA.ext.label, '애프터마켓');
+  assert.strictEqual(MC.parseNaverWorldPolling({ datas: [ext('OVERNIGHT', 'CLOSE')] }).NVDA.ext, undefined);
+  assert.strictEqual(MC.parseNaverWorldPolling({ datas: [base] }).NVDA.ext, undefined);
+});
+
+test('정규장이 열려 있으면 장외 가격은 안 붙임', () => {
+  const d = { symbolCode: 'NVDA', closePrice: '140', fluctuationsRatio: '1', marketStatus: 'OPEN',
+    overMarketPriceInfo: { tradingSessionType: 'PRE_MARKET', overMarketStatus: 'OPEN', overPrice: '139', fluctuationsRatio: '0.5' } };
+  assert.strictEqual(MC.parseNaverWorldPolling({ datas: [d] }).NVDA.ext, undefined);
+});
